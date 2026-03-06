@@ -1,0 +1,13 @@
+on allow {
+    if (action == Action::"CreateList" || action == Action::"UpdateList") then {
+        updateEntity(context.uid, {
+            "owner": context.owner,
+            "name": context.name,
+            "tasks": context.tasks
+        }, [Application::"TinyTodo"], {});
+    } else {
+        if (action == Action::"DeleteList") then {
+            removeEntity(resource);
+        }
+    }
+}

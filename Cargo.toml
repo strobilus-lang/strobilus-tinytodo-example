@@ -1,0 +1,13 @@
+[workspace]
+resolver = "3"
+members = [
+    "crates/tinytodo-cedar",
+    "crates/tinytodo-strobilus",
+    "crates/strobilus",
+    "crates/strobilus-core",
+]
+
+[workspace.dependencies]
+cedar-policy-core = { version = "=4.5.0" }
+cpu-time = "1.0.0"
+csv = "1.3"
