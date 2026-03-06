@@ -17,11 +17,14 @@
 use cpu_time::{ProcessTime, ThreadTime};
 use itertools::Itertools;
 use lazy_static::lazy_static;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use tracing::{error, info, trace};
 
 use strobilus::{
-    read_obligations, CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet, PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer, ValidationMode, Validator
+    CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet,
+    PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer,
+    ValidationMode, Validator, read_obligations,
 };
 
 use thiserror::Error;
@@ -39,7 +42,7 @@ use crate::{
     entitystore::{EntityDecodeError, EntityStore},
     objects::List,
     policy_store,
-    util::{save_measure_time, EntityUid, ListUid, UserUid, TYPE_LIST},
+    util::{EntityUid, ListUid, TYPE_LIST, UserUid, save_measure_time},
 };
 
 #[cfg(feature = "use-templates")]
@@ -523,7 +526,7 @@ impl AppContext {
         Ok(AppResponse::Unit(()))
     }
 
-    /*     
+    /*
     fn get_lists(&self, r: GetLists) -> Result<AppResponse> {
         self.is_authorized(&r.uid, &*ACTION_GET_LISTS, &*APPLICATION_TINY_TODO)?;
         let entities: Entities = self.entities.as_entities(&self.schema);
@@ -551,7 +554,7 @@ impl AppContext {
                 .cloned()
                 .collect::<Vec<List>>(),
         ))
-    } 
+    }
     */
 
     fn create_list(&mut self, r: CreateList) -> Result<AppResponse> {
@@ -562,25 +565,28 @@ impl AppContext {
             .fresh_euid::<ListUid>(TYPE_LIST.clone())
             .unwrap();
 
-        let ctx = Context::from_pairs([
-            (
-                "uid".to_string(),
-                RestrictedExpression::new_entity_uid(EntityUid::from(euid.clone()).into()),
-            ),
-            (
-                "owner".to_string(),
-                RestrictedExpression::new_entity_uid(EntityUid::from(r.uid.clone()).into()),
-            ),
-            (
-                "tasks".to_string(),
-                RestrictedExpression::new_set(std::iter::empty()),
-            ),
-            ("name".to_string(), RestrictedExpression::new_string(r.name.clone())),
-        ]).expect("Error in creating context for 'create list'");
+        self.is_authorized(
+            &r.uid,
+            &*ACTION_CREATE_LIST,
+            &*APPLICATION_TINY_TODO,
+            Some(HashMap::from([
+                (
+                    "uid",
+                    RestrictedExpression::new_entity_uid(EntityUid::from(euid.clone()).into()),
+                ),
+                (
+                    "owner",
+                    RestrictedExpression::new_entity_uid(EntityUid::from(r.uid.clone()).into()),
+                ),
+                ("tasks", RestrictedExpression::new_set(std::iter::empty())),
+                ("name", RestrictedExpression::new_string(r.name.clone())),
+            ])),
+        )?;
 
-        self.is_authorized(&r.uid, &*ACTION_CREATE_LIST, &*APPLICATION_TINY_TODO, Some(ctx))?;
-
-        save_measure_time(timer.elapsed(), "./results/tinytodo-strobilus/create_list.csv");
+        save_measure_time(
+            timer.elapsed(),
+            "./results/tinytodo-strobilus/create_list.csv",
+        );
         //println!("#CREATE#{}", timer.elapsed().as_nanos());
 
         Ok(AppResponse::euid(euid))
@@ -595,7 +601,9 @@ impl AppContext {
 
         //let list = self.entities.get_list(&r.list)?.clone();
         let binding = self.authorizer.clone().entities();
-        let _ = binding.get(&EntityUid::from(r.list)).expect("Can't find entity");
+        let _ = binding
+            .get(&EntityUid::from(r.list))
+            .expect("Can't find entity");
         //Ok(AppResponse::GetList(Box::new(list.clone().into())))
         Ok(AppResponse::Unit(()))
     }
@@ -603,25 +611,28 @@ impl AppContext {
     fn update_list(&mut self, r: UpdateList) -> Result<AppResponse> {
         let timer = ThreadTime::now();
 
-        let ctx = Context::from_pairs([
-            (
-                "uid".to_string(),
-                RestrictedExpression::new_entity_uid(EntityUid::from(r.list.clone()).into()),
-            ),
-            (
-                "owner".to_string(),
-                RestrictedExpression::new_entity_uid(EntityUid::from(r.uid.clone()).into()),
-            ),
-            (
-                "tasks".to_string(),
-                RestrictedExpression::new_set(std::iter::empty()),
-            ),
-            ("name".to_string(), RestrictedExpression::new_string(r.name.clone())),
-        ]).expect("Error in creating context for 'create list'");
+        self.is_authorized(
+            &r.uid,
+            &*ACTION_UPDATE_LIST,
+            &r.list,
+            Some(HashMap::from([
+                (
+                    "uid",
+                    RestrictedExpression::new_entity_uid(EntityUid::from(r.list.clone()).into()),
+                ),
+                (
+                    "owner",
+                    RestrictedExpression::new_entity_uid(EntityUid::from(r.uid.clone()).into()),
+                ),
+                ("tasks", RestrictedExpression::new_set(std::iter::empty())),
+                ("name", RestrictedExpression::new_string(r.name.clone())),
+            ])),
+        )?;
 
-        self.is_authorized(&r.uid, &*ACTION_UPDATE_LIST, &r.list, Some(ctx))?;
-
-        save_measure_time(timer.elapsed(), "./results/tinytodo-strobilus/update_list.csv");
+        save_measure_time(
+            timer.elapsed(),
+            "./results/tinytodo-strobilus/update_list.csv",
+        );
 
         //let list = self.entities.get_list_mut(&r.list)?;
         //list.update_name(r.name);
@@ -633,7 +644,10 @@ impl AppContext {
 
         self.is_authorized(&r.uid, &*ACTION_DELETE_LIST, &r.list, None)?;
 
-        save_measure_time(timer.elapsed(), "./results/tinytodo-strobilus/delete_list.csv");
+        save_measure_time(
+            timer.elapsed(),
+            "./results/tinytodo-strobilus/delete_list.csv",
+        );
 
         //self.entities.delete_entity(&r.list)?;
         Ok(AppResponse::Unit(()))
@@ -645,8 +659,15 @@ impl AppContext {
         principal: impl AsRef<EntityUid>,
         action: impl AsRef<EntityUid>,
         resource: impl AsRef<EntityUid>,
-        context: Option<Context>,
+        params: Option<HashMap<&str, RestrictedExpression>>,
     ) -> Result<()> {
+        let context = Context::from_pairs(
+            params
+                .unwrap_or_default()
+                .into_iter()
+                .map(|(k, v)| (k.to_string(), v)),
+        );
+
         //let es = self.entities.as_entities(&self.schema);
         let q = Request::new(
             principal.as_ref().clone().into(),
@@ -655,7 +676,7 @@ impl AppContext {
             context.unwrap_or(Context::empty()),
             // try set none
             //Some(&self.schema),
-            None
+            None,
         )
         .map_err(|e| Error::Request(e.to_string()))?;
         info!(
