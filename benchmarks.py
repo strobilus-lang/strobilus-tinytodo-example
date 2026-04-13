@@ -18,9 +18,6 @@ def setup(folder_name: str):
     os.makedirs(folder_name, exist_ok=True)
     print(f"> Setup \"{folder_name}\" completed")
 
-def build():
-    subprocess.run(["cargo", "build", "--release"], check=True)
-
 def cleanup(process: subprocess.Popen):
     print(f"\n>> Killing PID {process.pid}")
     process.terminate()
@@ -68,6 +65,5 @@ def run_sequential_benchmark(binary: str, name: str):
 
 if __name__ == "__main__":
     setup("results")
-    build()
     run_sequential_benchmark("./target/release/tinytodo-cedar", "Cedar")
     run_sequential_benchmark("./target/release/tinytodo-strobilus", "Strobilus")

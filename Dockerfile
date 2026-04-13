@@ -25,8 +25,4 @@ ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 RUN pip install -r requirements.txt
 
-# RQ2 SETUP
-RUN wget https://github.com/mozilla/rust-code-analysis/releases/download/v0.0.25/rust-code-analysis-linux-cli-x86_64.tar.gz
-RUN tar -xf rust-code-analysis-linux-cli-x86_64.tar.gz
-
 CMD ["/bin/bash"]

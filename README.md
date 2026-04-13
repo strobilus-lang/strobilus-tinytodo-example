@@ -53,10 +53,8 @@ A ready-to-use Docker environment is provided.
 To build and start the container: `./docker.sh`.
 The container includes all required dependencies and runs the benchmarks in a controlled environment.
 
-### Research Questions
-
-#### RQ1
-To execute the RQ1 question, run `make rq1` command.
+### Performance Evaluation
+To execute the Performance Evaluation of Section 6, run `make rq1` command.
 
 The following outputs will be generated:
 - Raw benchmark data inside `./results/`
@@ -65,9 +63,5 @@ The following outputs will be generated:
 Each results file contains n × m rows, where:
 - n = number of requests per experiment
 - m = number of repeated runs (used for statistical analysis)
-
-#### RQ2
-To execute the RQ2 question, run `make rq2` command.
-The outputs will be printed in the terminal with the respective funtioncs and related metrics.
 
 ## License
