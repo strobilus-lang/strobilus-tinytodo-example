@@ -1,4 +1,4 @@
-#  Copyright 2026 University of Udine, IMT School for Advanced Studies Lucca or its affiliates.
+#  Copyright 2026 Cybersecurity Lab, University of Udine or its affiliates. All Rights Reserved.
 #
 #  Licensed under the Apache License, Version 2.0 (the "License");
 #  you may not use this file except in compliance with the License.
