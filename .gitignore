@@ -1,6 +1,6 @@
-target/*
-results*
-graphs*
-artifact/*
-__pycache__/*
-venv/*
+target/
+results/
+graphs/
+__pycache__/
+venv/
+old/

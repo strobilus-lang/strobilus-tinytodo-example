@@ -1,0 +1,145 @@
+#  Copyright 2026 University of Udine, IMT School for Advanced Studies Lucca or its affiliates.
+#
+#  Licensed under the Apache License, Version 2.0 (the "License");
+#  you may not use this file except in compliance with the License.
+#  You may obtain a copy of the License at
+#
+#       https://www.apache.org/licenses/LICENSE-2.0
+#
+#  Unless required by applicable law or agreed to in writing, software
+#  distributed under the License is distributed on an "AS IS" BASIS,
+#  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+#  See the License for the specific language governing permissions and
+#  limitations under the License.
+
+import pandas as pd
+import matplotlib.pyplot as plt
+import os
+from scipy.stats import mannwhitneyu
+from benchmarks import EXPERIMENT, ITERATION
+
+# Set global font sizes
+plt.rc('axes', titlesize=22)     # Axes title
+plt.rc('axes', labelsize=18)     # Axes labels
+plt.rc('xtick', labelsize=18)    # X-axis tick labels
+plt.rc('ytick', labelsize=18)    # Y-axis tick labels
+plt.rc('legend', fontsize=18)    # Legend font size
+plt.rc('font', size=14)          # Default font size
+
+## --------------------------------------------------------------- ##
+
+def prepare_data(results_path, name):
+
+    print(f">> Prepare \"{name}\" data")
+
+    # Step 1: Load the CSV data
+    tinytodo_cedar_cpu_time_path = f"./results/tinytodo-cedar/{results_path}"
+    tinytodo_strobilus_cpu_time_path = f"./results/tinytodo-strobilus/{results_path}"
+
+    strobilus_cpu_data = pd.read_csv(tinytodo_strobilus_cpu_time_path, header=None, names=["cpu_time"])
+    cedar_cpu_data = pd.read_csv(tinytodo_cedar_cpu_time_path, header=None, names=["cpu_time"])
+
+    values = cedar_cpu_data["cpu_time"].to_numpy() / 1000
+    chunk_size = ITERATION
+    n_chunks = len(values) // chunk_size 
+    values = values[:n_chunks * chunk_size]
+    reshaped = values.reshape((n_chunks, chunk_size)).T
+
+
+    cedar_cpu_data = pd.DataFrame(reshaped)
+    cedar_cpu_data.columns = range(cedar_cpu_data.shape[1])
+
+    values = strobilus_cpu_data["cpu_time"].to_numpy() / 1000
+    chunk_size = ITERATION
+    n_chunks = len(values) // chunk_size 
+    values = values[:n_chunks * chunk_size]
+    reshaped = values.reshape((n_chunks, chunk_size)).T
+
+    strobilus_cpu_data = pd.DataFrame(reshaped)
+    strobilus_cpu_data.columns = range(strobilus_cpu_data.shape[1])
+
+    cpu_data = pd.DataFrame(columns=["mean_cedar", "std_cedar", "mean_strobilus", "std_strobilus"])
+
+    cpu_data["mean_cedar"] = cedar_cpu_data.mean(axis=1)
+    cpu_data["std_cedar"] = cedar_cpu_data.std(axis=1)
+    cpu_data["mean_strobilus"] = strobilus_cpu_data.mean(axis=1)
+    cpu_data["std_strobilus"] = strobilus_cpu_data.std(axis=1)
+
+    return cpu_data
+
+def generate_graph(df, name, title, lines=False):
+
+    print(f">> Generate \"{name}\" plot")
+
+    # Step 2: Create a 'graphs' directory if it doesn't exist
+    output_dir = "./graphs/"
+    os.makedirs(output_dir, exist_ok=True)
+
+    # Step 3: Generate a box plot
+
+    rows = list(range(1, len(df) + 1))
+
+    plt.figure(figsize=(12, 7))
+    plt.plot(rows, df["mean_cedar"], "x", label="Cedar")
+    plt.plot(rows, df["mean_strobilus"], "o", label="Strobilus", markersize=2)
+    plt.fill_between(rows, df["mean_cedar"] - df["std_cedar"], df["mean_cedar"] + df["std_cedar"], alpha=0.2)
+    plt.fill_between(rows, df["mean_strobilus"] - df["std_strobilus"], df["mean_strobilus"] + df["std_strobilus"], alpha=0.2)
+
+    plt.title(title)
+
+    # Set logarithmic scale for x-axis
+    #plt.xscale('log')
+
+    plt.xlabel("Number of request")  
+    plt.ylabel("Elapsed time (ms)")
+
+    plt.legend(["Cedar", "Strobilus"])
+
+    plt.grid(True, which="both", linestyle='--', linewidth=0.5)
+
+    if lines:
+        xs = [100, 200, 300]
+        for x in xs:
+            plt.axvline(x, linestyle='--', color='gray')
+        # add floating titles
+        plt.text(50, 0, "Create List", ha="center", va="center")
+        plt.text(150, 0, "Get List", ha="center", va="center")
+        plt.text(250, 0, "Update List", ha="center", va="center")
+        plt.text(350, 0, "Delete List", ha="center", va="center")
+
+    plt.savefig(os.path.join(output_dir, f"{name}.png"))
+    plt.close()
+
+    result = mannwhitneyu(df["mean_cedar"], df["mean_strobilus"])
+    print(">>> U statistic:", result.statistic)
+    print(">>> P-value:", result.pvalue)
+
+    print(">> Done")
+
+def calculate_performance(df, m1, m2):
+    # Calculate percentage improvement per row
+    series = (df[m1] - df[m2]) / df[m1] * 100
+
+    # Compute summary statistics
+    avg_improvement = series.mean()
+    best_improvement = series.max()
+    worst_improvement = series.min()
+    
+    return {
+        'average_improvement_%': avg_improvement,
+        'best_improvement_%': best_improvement,
+        'worst_improvement_%': worst_improvement
+    }
+
+g1 = prepare_data("create_list.csv", "create_list")
+g2 = prepare_data("get_list.csv", "get_list")
+g3 = prepare_data("update_list.csv", "update_list")
+g4 = prepare_data("delete_list.csv", "delete_list")
+
+generate_graph(g1, "create_list", "Comparison of Tinytodo \"create_list\" endpoint in Cedar and Strobilus")
+generate_graph(g2, "get_list", "Comparison of Tinytodo \"get_list\" endpoint in Cedar and Strobilus")
+generate_graph(g3, "update_list", "Comparison of Tinytodo \"update_list\" endpoint in Cedar and Strobilus")
+generate_graph(g4, "delete_list", "Comparison of Tinytodo \"delete_list\" endpoint in Cedar and Strobilus")
+
+g_tot = pd.concat([g1, g2, g3, g4])
+generate_graph(g_tot, "crud", "Comparison of Tinytodo CRUD scenario in Cedar and Strobilus", True)
