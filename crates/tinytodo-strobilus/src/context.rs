@@ -1,5 +1,5 @@
 /*
- * Copyright 2022-2023 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+ * Copyright 2026 University of Udine, IMT School for Advanced Studies Lucca or its affiliates.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -24,7 +24,7 @@ use tracing::{error, info, trace};
 use strobilus::{
     CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet,
     PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer,
-    ValidationMode, Validator, read_obligations,
+    ValidationMode, Validator, parse_obligations,
 };
 
 use thiserror::Error;
@@ -316,7 +316,7 @@ impl AppContext {
         let policy_src = std::fs::read_to_string(&policies_path)?;
         let policies0 = policy_src.parse()?;
         let policies = rename_from_id_annotation(policies0)?;
-        let obligations = read_obligations(obligations_path)
+        let obligations = parse_obligations(obligations_path)
             .map_err(|_| ContextError::GeneralError("Can't parse obligations...".to_string()))?;
         let validator = Validator::new(schema.clone());
         let output = validator.validate(&policies, ValidationMode::default());

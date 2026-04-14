@@ -2,9 +2,7 @@
 resolver = "3"
 members = [
     "crates/tinytodo-cedar",
-    "crates/tinytodo-strobilus",
-    "crates/strobilus",
-    "crates/strobilus-core",
+    "crates/tinytodo-strobilus"
 ]
 
 [workspace.dependencies]
