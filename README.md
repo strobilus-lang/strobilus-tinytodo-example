@@ -29,23 +29,21 @@ This document explains the structure of the artifact and provides detailed instr
 
 #### Bare metal
 Install the following system packages:
-- `rust` (respectively `rustc` and `cargo`)
+- `git`
+- `rust` (respectively `rustc` and `cargo` [follow instruction from [here](https://rust-lang.org/tools/install/)])
 - `python3` (respectively `python3` and `pip`)
 - `make`
 - `jq`
+- `curl`
 - `wget`
+- `gcc`
+- `. "$HOME/.cargo/env"`
 
 Create the Python virtual environment:
 ```
 python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
-```
-
-Install `rust-code-analysis`:
-```
-wget https://github.com/mozilla/rust-code-analysis/releases/download/v0.0.25/rust-code-analysis-linux-cli-x86_64.tar.gz
-tar -xf rust-code-analysis-linux-cli-x86_64.tar.gz
 ```
 
 #### Docker
@@ -65,3 +63,4 @@ Each results file contains n × m rows, where:
 - m = number of repeated runs (used for statistical analysis)
 
 ## License
+This project is licensed under the Apache-2.0 License.
