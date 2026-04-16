@@ -356,6 +356,8 @@ impl AppContext {
     async fn serve(mut self) -> Result<()> {
         loop {
             if let Some(msg) = self.recv.recv().await {
+                // Added to test serialization
+                // tokio::time::sleep(std::time::Duration::from_millis(200)).await;
                 let r = match msg.kind {
                     AppQueryKind::GetList(r) => self.get_list(r),
                     AppQueryKind::CreateList(r) => self.create_list(r),

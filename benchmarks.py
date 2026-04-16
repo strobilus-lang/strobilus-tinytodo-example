@@ -13,11 +13,13 @@ DELETE_LIST_URL = "http://localhost:8080/api/list/delete"
 EXPERIMENT = 10   # number of processes
 ITERATION = 10    # number of operations per process
 
+# Deletes old result folder and makes a new one
 def setup(folder_name: str):
     shutil.rmtree(folder_name, ignore_errors=True)
     os.makedirs(folder_name, exist_ok=True)
     print(f"> Setup \"{folder_name}\" completed")
 
+# Compiles all crates in the "crates" folder
 def build():
     subprocess.run(["cargo", "build", "--release"], check=True)
 
@@ -46,6 +48,7 @@ def run_sequential_benchmark(binary: str, name: str):
     print(f"> Starting Tinytodo {name} benchmark")
 
     for i in range(EXPERIMENT):
+        # Starting server (Cedar or Strobilus)
         process = subprocess.Popen([binary])
         time.sleep(0.5)
         print(f"\r> Progress: {i + 1}/{EXPERIMENT}", end="")
@@ -62,12 +65,56 @@ def run_sequential_benchmark(binary: str, name: str):
         # DELETE
         [delete_list(lid) for lid in list_ids]
 
+        # Stopping server
         cleanup(process)
 
     print("\n> Done")
 
+
+import threading
+import _testimportmultiple
+
+def send_concurrent_requests():
+    results = {}
+
+    binary = "./target/release/tinytodo-strobilus"
+
+    def rq1(): 
+        results["deletion"] = delete_list(list_id)
+
+    def rq2(): 
+        results["retrieval"] = retrieve_list(list_id)
+
+    for i in range(ITERATION):
+
+        process = subprocess.Popen([binary])
+
+        list_id = create_list()
+
+        # Check where to insert the delay in the strobilus server
+        t1 = threading.Thread(target=rq1)
+        t2 = threading.Thread(target=rq2)
+
+        start = time.perf_counter()
+        t1.start(); t2.start()
+        t1.join(); t2.join()
+        elapsed = time.perf_counter()-start
+
+        print(f"\n> Elapsed: {elapsed:.3f}s")
+
+        print(f"\n> Result iteration {i}")
+        print(results)
+
+        cleanup(process)
+
+    print("\n> Done")
+
+
+
 if __name__ == "__main__":
-    setup("results")
+    # setup("results")
     build()
-    run_sequential_benchmark("./target/release/tinytodo-cedar", "Cedar")
-    run_sequential_benchmark("./target/release/tinytodo-strobilus", "Strobilus")
+    send_concurrent_requests()
+    # functionality_test("./target/release/tinytodo-strobilus")
+    # run_sequential_benchmark("./target/release/tinytodo-cedar", "Cedar")
+    # run_sequential_benchmark("./target/release/tinytodo-strobilus", "Strobilus")
