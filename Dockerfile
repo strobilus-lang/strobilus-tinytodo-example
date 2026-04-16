@@ -17,7 +17,7 @@ FROM rust:slim-bookworm
 # INSTALL PYTHON3
 RUN apt-get update && apt-get install -y --no-install-recommends \
     ca-certificates curl build-essential pkg-config libssl-dev \
-    python3 python3-pip python3-venv make jq wget\
+    python3 python3-pip python3-venv make \
     && rm -rf /var/lib/apt/lists/*
 
 # CREATE USER
@@ -38,5 +38,7 @@ ENV VIRTUAL_ENV=/tinytodo/venv
 ENV PATH="$VIRTUAL_ENV/bin:$PATH"
 
 RUN pip install -r requirements.txt
+
+RUN cargo build --release
 
 CMD ["/bin/bash"]

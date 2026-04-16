@@ -14,7 +14,7 @@
 
 #!/usr/bin/env sh
 docker build -t tinytodo:sacmat2026 . && \
-docker run -it \
+docker run -it --rm \
     --user $(id -u):$(id -g) \
     -w /tinytodo \
     -v ./results:/results \

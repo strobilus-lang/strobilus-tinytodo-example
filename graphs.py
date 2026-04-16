@@ -30,16 +30,18 @@ plt.rc('font', size=14)          # Default font size
 
 def prepare_data(results_path, name):
 
-    print(f">> Prepare \"{name}\" data")
+    print(f"> Prepare \"{name}\" data")
 
-    # Step 1: Load the CSV data
+    # Load the CSV data
     tinytodo_cedar_cpu_time_path = f"./results/tinytodo-cedar/{results_path}"
     tinytodo_strobilus_cpu_time_path = f"./results/tinytodo-strobilus/{results_path}"
 
+    # Parse CSV data
     strobilus_cpu_data = pd.read_csv(tinytodo_strobilus_cpu_time_path, header=None, names=["cpu_time"])
     cedar_cpu_data = pd.read_csv(tinytodo_cedar_cpu_time_path, header=None, names=["cpu_time"])
 
-    values = cedar_cpu_data["cpu_time"].to_numpy() / 1000
+    # Create the DataFrame of times
+    values = cedar_cpu_data["cpu_time"].to_numpy() / EXPERIMENT
     chunk_size = ITERATION
     n_chunks = len(values) // chunk_size 
     values = values[:n_chunks * chunk_size]
@@ -49,7 +51,7 @@ def prepare_data(results_path, name):
     cedar_cpu_data = pd.DataFrame(reshaped)
     cedar_cpu_data.columns = range(cedar_cpu_data.shape[1])
 
-    values = strobilus_cpu_data["cpu_time"].to_numpy() / 1000
+    values = strobilus_cpu_data["cpu_time"].to_numpy() / EXPERIMENT
     chunk_size = ITERATION
     n_chunks = len(values) // chunk_size 
     values = values[:n_chunks * chunk_size]
@@ -67,16 +69,33 @@ def prepare_data(results_path, name):
 
     return cpu_data
 
+def calculate_pvalue(df, m1, m2):
+    result = mannwhitneyu(df[m1], df[m2])
+    print(">> U statistic:", result.statistic)
+    print(">> P-value:", result.pvalue)
+
+def calculate_performance(df, m1, m2):
+    # Calculate percentage improvement per row
+    series = (df[m1] - df[m2]) / df[m1] * 100
+
+    # Compute summary statistics
+    avg_improvement = series.mean()
+    best_improvement = series.max()
+    worst_improvement = series.min()
+
+    print(">> Average improvement:", avg_improvement)
+    print(">> Best improvement:", best_improvement)
+    print(">> Worst improvement:", worst_improvement)
+
 def generate_graph(df, name, title, lines=False):
 
-    print(f">> Generate \"{name}\" plot")
+    print(f"> Generate \"{name}\" plot")
 
-    # Step 2: Create a 'graphs' directory if it doesn't exist
+    # Create a 'graphs' directory if it doesn't exist
     output_dir = "./graphs/"
     os.makedirs(output_dir, exist_ok=True)
 
-    # Step 3: Generate a box plot
-
+    # Generate a box plot
     rows = list(range(1, len(df) + 1))
 
     plt.figure(figsize=(12, 7))
@@ -86,17 +105,12 @@ def generate_graph(df, name, title, lines=False):
     plt.fill_between(rows, df["mean_strobilus"] - df["std_strobilus"], df["mean_strobilus"] + df["std_strobilus"], alpha=0.2)
 
     plt.title(title)
-
-    # Set logarithmic scale for x-axis
-    #plt.xscale('log')
-
     plt.xlabel("Number of request")  
     plt.ylabel("Elapsed time (ms)")
-
     plt.legend(["Cedar", "Strobilus"])
-
     plt.grid(True, which="both", linestyle='--', linewidth=0.5)
 
+    # Handler for composed graphs
     if lines:
         xs = [100, 200, 300]
         for x in xs:
@@ -110,36 +124,22 @@ def generate_graph(df, name, title, lines=False):
     plt.savefig(os.path.join(output_dir, f"{name}.png"))
     plt.close()
 
-    result = mannwhitneyu(df["mean_cedar"], df["mean_strobilus"])
-    print(">>> U statistic:", result.statistic)
-    print(">>> P-value:", result.pvalue)
+    # Print metrics
+    calculate_pvalue(df, "mean_cedar", "mean_strobilus")
+    calculate_performance(df, "mean_cedar", "mean_strobilus")
 
-    print(">> Done")
+    print("> Done")
 
-def calculate_performance(df, m1, m2):
-    # Calculate percentage improvement per row
-    series = (df[m1] - df[m2]) / df[m1] * 100
+if __name__ == "__main__":
+    g1 = prepare_data("create_list.csv", "create_list")
+    g2 = prepare_data("get_list.csv", "get_list")
+    g3 = prepare_data("update_list.csv", "update_list")
+    g4 = prepare_data("delete_list.csv", "delete_list")
 
-    # Compute summary statistics
-    avg_improvement = series.mean()
-    best_improvement = series.max()
-    worst_improvement = series.min()
-    
-    return {
-        'average_improvement_%': avg_improvement,
-        'best_improvement_%': best_improvement,
-        'worst_improvement_%': worst_improvement
-    }
+    generate_graph(g1, "create_list", "Comparison of Tinytodo \"create_list\" endpoint in Cedar and Strobilus")
+    generate_graph(g2, "get_list", "Comparison of Tinytodo \"get_list\" endpoint in Cedar and Strobilus")
+    generate_graph(g3, "update_list", "Comparison of Tinytodo \"update_list\" endpoint in Cedar and Strobilus")
+    generate_graph(g4, "delete_list", "Comparison of Tinytodo \"delete_list\" endpoint in Cedar and Strobilus")
 
-g1 = prepare_data("create_list.csv", "create_list")
-g2 = prepare_data("get_list.csv", "get_list")
-g3 = prepare_data("update_list.csv", "update_list")
-g4 = prepare_data("delete_list.csv", "delete_list")
-
-generate_graph(g1, "create_list", "Comparison of Tinytodo \"create_list\" endpoint in Cedar and Strobilus")
-generate_graph(g2, "get_list", "Comparison of Tinytodo \"get_list\" endpoint in Cedar and Strobilus")
-generate_graph(g3, "update_list", "Comparison of Tinytodo \"update_list\" endpoint in Cedar and Strobilus")
-generate_graph(g4, "delete_list", "Comparison of Tinytodo \"delete_list\" endpoint in Cedar and Strobilus")
-
-g_tot = pd.concat([g1, g2, g3, g4])
-generate_graph(g_tot, "crud", "Comparison of Tinytodo CRUD scenario in Cedar and Strobilus", True)
+    g_tot = pd.concat([g1, g2, g3, g4])
+    generate_graph(g_tot, "crud", "Comparison of Tinytodo CRUD scenario in Cedar and Strobilus", True)

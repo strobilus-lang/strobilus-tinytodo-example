@@ -1,5 +1,5 @@
-.PHONY: performance clean
-performance:
+.PHONY: experiments clean
+experiments:
 	python benchmarks.py
 	python graphs.py
 

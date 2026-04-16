@@ -24,13 +24,16 @@ GET_LIST_URL_TEMPLATE = "http://localhost:8080/api/list/get?uid=User::\"andrew\"
 UPDATE_LIST_URL = "http://localhost:8080/api/list/update"
 DELETE_LIST_URL = "http://localhost:8080/api/list/delete"
 
-EXPERIMENT = 10   # number of processes
-ITERATION = 10    # number of operations per process
+EXPERIMENT = 100   # number of processes
+ITERATION = 1000    # number of operations per process
 
 def setup(folder_name: str):
     shutil.rmtree(folder_name, ignore_errors=True)
     os.makedirs(folder_name, exist_ok=True)
     print(f"> Setup \"{folder_name}\" completed")
+
+def build():
+    subprocess.run(["cargo", "build", "--release"], check=True)
 
 def cleanup(process: subprocess.Popen):
     print(f"\n>> Killing PID {process.pid}")
@@ -79,5 +82,6 @@ def run_sequential_benchmark(binary: str, name: str):
 
 if __name__ == "__main__":
     setup("results")
+    build()
     run_sequential_benchmark("./target/release/tinytodo-cedar", "Cedar")
     run_sequential_benchmark("./target/release/tinytodo-strobilus", "Strobilus")
