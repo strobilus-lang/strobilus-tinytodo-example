@@ -24,8 +24,8 @@ GET_LIST_URL_TEMPLATE = "http://localhost:8080/api/list/get?uid=User::\"andrew\"
 UPDATE_LIST_URL = "http://localhost:8080/api/list/update"
 DELETE_LIST_URL = "http://localhost:8080/api/list/delete"
 
-EXPERIMENT = 100   # number of processes
-ITERATION = 1000    # number of operations per process
+EXPERIMENT = 1000   # number of processes
+ITERATION = 100    # number of operations per process
 
 def setup(folder_name: str):
     shutil.rmtree(folder_name, ignore_errors=True)
@@ -59,22 +59,37 @@ def delete_list(list_id):
 def run_sequential_benchmark(binary: str, name: str):
     print(f"> Starting Tinytodo {name} benchmark")
 
-    for i in range(EXPERIMENT):
+    for exp in range(EXPERIMENT):
         process = subprocess.Popen([binary])
         time.sleep(0.5)
-        print(f"\r> Progress: {i + 1}/{EXPERIMENT}", end="")
+        print(f"\n> Experiment: {exp + 1}/{EXPERIMENT}")
+
+        list_ids = []
 
         # CREATE
-        list_ids = [create_list() for _ in range(ITERATION)]
+        for it in range(ITERATION):
+            lid = create_list()
+            list_ids.append(lid)
+            print(f"\r>> Iteration Create: {it + 1}/{ITERATION}", end="")
+        print()
 
         # RETRIEVE
-        [retrieve_list(lid) for lid in list_ids]
+        for it, lid in enumerate(list_ids):
+            retrieve_list(lid)
+            print(f"\r>> Iteration Retrieve: {it + 1}/{len(list_ids)}", end="")
+        print()
 
         # UPDATE
-        [update_list(lid) for lid in list_ids]
+        for it, lid in enumerate(list_ids):
+            update_list(lid)
+            print(f"\r>> Iteration Update: {it + 1}/{len(list_ids)}", end="")
+        print()
 
         # DELETE
-        [delete_list(lid) for lid in list_ids]
+        for it, lid in enumerate(list_ids):
+            delete_list(lid)
+            print(f"\r>> Iteration Delete: {it + 1}/{len(list_ids)}", end="")
+        print()
 
         cleanup(process)
 

@@ -36,11 +36,11 @@ Our evaluation procedure consists of M = 1000 experimental runs. Each run execut
 - 100 calls to `update_list`;
 - 100 calls to `delete_list`.
 
-These parameters are defined in the `benchmarks.py` file (lines 27–28). The default values correspond to those used in the paper.
+These parameters are defined in the `benchmarks.py` file (lines 27-28). The default values correspond to those used in the paper.
 
 With this configuration:
-- On bare metal, the experiment takes approximately 1 hour.
-- Using Docker, it takes approximately 2 hours.
+- On bare metal, the experiment takes approximately 2/3 hours.
+- Using Docker, it takes approximately 3/4 hours.
 
 ### Step 1: Clone
 To reproduce the experiment, clone the repository using the following command:
@@ -78,13 +78,23 @@ Below is an example of the expected output:
 ```
 python benchmarks.py
 > Starting Tinytodo Cedar benchmark         # Running the Cedar implementation
-> Progress: 1/N                             # Current experiment iteration
+> Progress: 1/M                             # Current experiment run
+>> Iteration Create: 1/N                    # Current iteration for specific function
+>> Iteration Retrieve: 1/N
+>> Iteration Update: 1/N
+>> Iteration Delete: 1/N
+
 >> Killing PID 30106                        # Process terminated after completion
 ...
 
 > Done                                      # Cedar benchmark completed
 > Starting Tinytodo Strobilus benchmark     # Running the Strobilus implementation
-> Progress: 1/N
+> Progress: 1/M
+>> Iteration Create: 1/N
+>> Iteration Retrieve: 1/N
+>> Iteration Update: 1/N
+>> Iteration Delete: 1/N
+
 >> Killing PID 30319
 ...
 
