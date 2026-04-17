@@ -1,6 +1,5 @@
-# Artifact Evaluation Guide
-This document presents the structure of the artifact and provides detailed instructions for reproducing the experiment presented at [ACM Symposium on Access Control Models and Technologies 2026](https://www.sacmat.org/2026/index.php).
-
+# TinyTodo Evaluation Guide
+This document provides detailed instructions for reproducing the experiment presented at [ACM Symposium on Access Control Models and Technologies 2026](https://www.sacmat.org/2026/index.php).
 
 ## Project Structure
 ```
@@ -74,7 +73,7 @@ To execute the experiment, run: `make experiments`.
 This command executes the `benchmarks.py` script to measure execution times and the `graphs.py` script to generate the corresponding plots.
 
 > Note: You may encounter some Rust warnings related to unused variables and functions.  
-These do not affect the experiments or execution. They are intentional, as part of a major refactor, and have been left in place deliberately rather than removed.
+These do not affect the experiments or execution. They have been left in place deliberately rather than removed in order to keep the TinyTodo code as close as possible to the original version from Cedar repository.
 
 #### Terminal Output
 Below is an example of the expected output:
