@@ -54,8 +54,8 @@ To reproduce the experiment, clone the repository using the following command:
 - `gcc`
 - `curl`
 - `wget`
-- `rust` (i.e., `rustc` and `cargo`; follow the instructions here: https://rust-lang.org/tools/install/)
-- `python3` (i.e., `python3` and `pip`)
+- `rust` (i.e., `rustc` and `cargo`; follow the instructions here: [https://rust-lang.org/tools/install/](https://rust-lang.org/tools/install/))
+- `python3` (i.e., `python3`, `pip` and `venv`)
 
 2. Create the Python virtual environment:
 ```
@@ -71,7 +71,10 @@ This script installs all required dependencies and creates the Python virtual en
 
 ### Step 3: Run the Experiment
 To execute the experiment, run: `make experiments`.
-This command executes the `benchmarks.py` script to measure execution times and the `graphs.py` script to generate the corresponding plots
+This command executes the `benchmarks.py` script to measure execution times and the `graphs.py` script to generate the corresponding plots.
+
+> Note: You may encounter some Rust warnings related to unused variables and functions.  
+These do not affect the experiments or execution. They are intentional, as part of a major refactor, and have been left in place deliberately rather than removed.
 
 #### Terminal Output
 Below is an example of the expected output:
