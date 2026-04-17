@@ -14,7 +14,7 @@
  * limitations under the License.
  */
 
-use cpu_time::{ProcessTime, ThreadTime};
+use cpu_time::ThreadTime;
 use itertools::Itertools;
 use lazy_static::lazy_static;
 use std::collections::HashMap;
@@ -22,7 +22,7 @@ use std::path::PathBuf;
 use tracing::{error, info, trace};
 
 use strobilus::{
-    CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet,
+    CedarSchemaError, Context, Decision, Diagnostics, ParseErrors, PolicySet,
     PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer,
     ValidationMode, Validator, parse_obligations_file,
 };
@@ -38,11 +38,10 @@ use crate::{
         AddShare, CreateList, CreateTask, DeleteList, DeleteShare, DeleteTask, Empty, GetList,
         GetLists, UpdateList, UpdateTask,
     },
-    context,
     entitystore::{EntityDecodeError, EntityStore},
     objects::List,
     policy_store,
-    util::{EntityUid, ListUid, TYPE_LIST, UserUid, save_measure_time},
+    util::{EntityUid, ListUid, TYPE_LIST, save_measure_time},
 };
 
 #[cfg(feature = "use-templates")]

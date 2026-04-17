@@ -14,10 +14,10 @@
  * limitations under the License.
  */
 
-use cpu_time::{ProcessTime, ThreadTime};
+use cpu_time::ThreadTime;
 use itertools::Itertools;
 use lazy_static::lazy_static;
-use std::{path::PathBuf, time::Instant};
+use std::path::PathBuf;
 use tracing::{error, info, trace};
 
 use cedar_policy::{
