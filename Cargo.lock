@@ -1819,7 +1819,7 @@ dependencies = [
 [[package]]
 name = "strobilus"
 version = "0.1.0"
-source = "git+https://github.com/strobilus-lang/strobilus?branch=main#7375a7cafc3e99a17f751102b1bbd3dbc58e069e"
+source = "git+https://github.com/strobilus-lang/strobilus?rev=97c9cdee762f7118d7e53210d7af2dea0d5f7ef6#97c9cdee762f7118d7e53210d7af2dea0d5f7ef6"
 dependencies = [
  "cedar-policy-core",
  "itertools 0.14.0",
@@ -1840,7 +1840,7 @@ dependencies = [
 [[package]]
 name = "strobilus-core"
 version = "0.1.0"
-source = "git+https://github.com/strobilus-lang/strobilus?branch=main#7375a7cafc3e99a17f751102b1bbd3dbc58e069e"
+source = "git+https://github.com/strobilus-lang/strobilus?rev=97c9cdee762f7118d7e53210d7af2dea0d5f7ef6#97c9cdee762f7118d7e53210d7af2dea0d5f7ef6"
 dependencies = [
  "cedar-policy-core",
  "lalrpop",
