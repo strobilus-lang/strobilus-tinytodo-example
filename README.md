@@ -46,6 +46,12 @@ To reproduce the experiment, clone the repository using the following command:
 `git clone https://github.com/strobilus-lang/strobilus-tinytodo-example`
 
 ### Step 2: Setup
+You can prepare the system for the experiments in two ways: with a Docker container or directly on your OS installation. The two methods are equivalent, though Docker is preferred for reproducibility.
+
+#### Docker
+A ready-to-use Docker container is provided.  
+To build and start the container, run: `./docker.sh`.  
+This script installs all required dependencies and creates the Python virtual environment.
 
 #### Bare metal
 1. Install the following system packages:
@@ -62,11 +68,6 @@ python3 -m venv venv
 source venv/bin/activate
 pip install -r requirements.txt
 ```
-
-#### Docker
-A ready-to-use Docker container is provided.  
-To build and start the container, run: `./docker.sh`.  
-This script installs all required dependencies and creates the Python virtual environment.
 
 ### Step 3: Run the Experiment
 To execute the experiment, run: `make experiments`.
