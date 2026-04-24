@@ -70,7 +70,7 @@ impl BasicEntityStore {
     }
 
     fn update_entity(&mut self, entity: Entity) {
-        self.inner = self
+        let temp = self
             .inner
             .clone()
             .upsert_entities(
@@ -80,6 +80,12 @@ impl BasicEntityStore {
                 Extensions::none(),
             )
             .expect(&format!("Failed to update the entity"));
+
+        // Delay to cause race condition
+        use std::{thread, time::Duration};
+        thread::sleep(Duration::from_millis(200));
+
+        self.inner = temp;
     }
 }
 

@@ -102,7 +102,7 @@ def send_concurrent_requests():
 
         print(f"\n> Elapsed: {elapsed:.3f}s")
 
-        print(f"\n> Result iteration {i}")
+        print(f"\n> Result iteration {i+1}")
         print(results)
 
         cleanup(process)

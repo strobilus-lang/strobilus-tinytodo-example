@@ -15,16 +15,15 @@
  */
 
 use cpu_time::{ProcessTime, ThreadTime};
-use itertools::Itertools;
+use itertools::{Itertools, MultiPeek};
 use lazy_static::lazy_static;
-use std::collections::HashMap;
+use std::cell::UnsafeCell;
+use std::{collections::HashMap, sync::Arc};
 use std::path::PathBuf;
 use tracing::{error, info, trace};
 
 use strobilus::{
-    CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet,
-    PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer,
-    ValidationMode, Validator, read_obligations,
+    CedarSchemaError, Context, Decision, Diagnostics, Entities, ParseErrors, PolicySet, PolicySetError, Request, RestrictedExpression, Schema, SchemaError, StrobilusAuthorizer, ValidationMode, Validator, authorization_errors, read_obligations
 };
 
 use thiserror::Error;
@@ -225,9 +224,15 @@ lazy_static! {
     static ref ACTION_DELETE_LIST: EntityUid = r#"Action::"DeleteList""#.parse().unwrap();
 }
 
+pub struct MyAuthorizer {
+    authorizer: UnsafeCell<StrobilusAuthorizer>,
+}
+
+unsafe impl Sync for MyAuthorizer {}
+
 pub struct AppContext {
     entities: EntityStore,
-    authorizer: StrobilusAuthorizer,
+    authorizer: Arc<MyAuthorizer>,
     policies: PolicySet,
     schema: Schema,
     recv: Receiver<AppQuery>,
@@ -322,23 +327,28 @@ impl AppContext {
         let output = validator.validate(&policies, ValidationMode::default());
         if output.validation_passed() {
             info!("Validation passed!");
-            let authorizer = StrobilusAuthorizer::new(
+            
+            let authorizer = UnsafeCell::new(StrobilusAuthorizer::new(
                 policies.clone(),
                 obligations,
                 entities.as_entities(&schema),
-            );
+            ));
+
+            let authorizer = Arc::new(MyAuthorizer { authorizer });
+
             let (send, recv) = tokio::sync::mpsc::channel(100);
-            let tx = send.clone();
+            // let tx = send.clone();
+            
             tokio::spawn(async move {
                 info!("Serving application server!");
-                policy_store::spawn_watcher(policies_path, tx).await;
+                // policy_store::spawn_watcher(policies_path, tx).await;
                 let c = Self {
                     entities,
-                    authorizer,
+                    authorizer,    
                     policies,
                     schema,
                     recv,
-                };
+                }; 
                 c.serve().await
             });
 
@@ -354,15 +364,41 @@ impl AppContext {
 
     #[tracing::instrument]
     async fn serve(mut self) -> Result<()> {
+        // User A creates list 1, shared with user B
+        // Share remove transaction is started
+        // Before change is applied, User B start to update the list
+        // Result: list 1 is updated by User B, even though share remove transaction arrived before update started
+        // In a serialized setting this should't have happened
+
+        // I need:
+        // AppQueryKind::CreateList 
+        // AppQueryKind::AddShare
+        // AppQueryKind::DeleteShare
+        // AppQueryKind::CreateTask
+        // AppQueryKind::GetList
+
         loop {
             if let Some(msg) = self.recv.recv().await {
                 // Added to test serialization
                 // tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+                let authorizer = Arc::clone(&self.authorizer);
                 let r = match msg.kind {
-                    AppQueryKind::GetList(r) => self.get_list(r),
-                    AppQueryKind::CreateList(r) => self.create_list(r),
-                    AppQueryKind::UpdateList(r) => self.update_list(r),
-                    AppQueryKind::DeleteList(r) => self.delete_list(r),
+                    AppQueryKind::GetList(r) => {
+                        tokio::spawn(async {
+                            Self::get_list(authorizer, r)
+                        })
+                    },
+                    AppQueryKind::CreateList(r) => {
+                        let euid = self
+                            .entities
+                            .fresh_euid::<ListUid>(TYPE_LIST.clone())
+                            .unwrap();
+                        tokio::spawn(async {
+                            Self::create_list(authorizer, r, euid)
+                        })
+                    },
+                    // AppQueryKind::UpdateList(r) => self.update_list(r),
+                    // AppQueryKind::DeleteList(r) => self.delete_list(r),
                     //AppQueryKind::CreateTask(r) => self.create_task(r),
                     //AppQueryKind::UpdateTask(r) => self.update_task(r),
                     //AppQueryKind::DeleteTask(r) => self.delete_task(r),
@@ -370,11 +406,15 @@ impl AppContext {
                     //AppQueryKind::AddShare(r) => self.add_share(r),
                     //AppQueryKind::DeleteShare(r) => self.delete_share(r),
                     //AppQueryKind::UpdatePolicySet(set) => self.update_policy_set(set),
-                    _ => Err(Error::GeneralError("Not implemented".to_string())),
+                    _ => {
+                        tokio::spawn(async {
+                            Err(Error::GeneralError("Not implemented".to_string()))
+                        })
+                    },
                 };
-                if let Err(e) = msg.sender.send(r) {
-                    trace!("Failed send response: {:?}", e);
-                }
+                // if let Err(e) = msg.sender.send(r) {
+                //     trace!("Failed send response: {:?}", e);
+                // }
             }
         }
     }
@@ -440,6 +480,7 @@ impl AppContext {
         PolicyId::new(&format!("{pid_prefix}[{target_eid}][{list_eid}]"))
     }
 
+    /*
     fn add_share(&mut self, r: AddShare) -> Result<AppResponse> {
         self.is_authorized(&r.uid, &*ACTION_EDIT_SHARE, &r.list, None)?;
         #[cfg(feature = "use-templates")]
@@ -527,6 +568,7 @@ impl AppContext {
             .ok_or_else(|| Error::InvalidTaskId(r.list.into(), r.task))?;
         Ok(AppResponse::Unit(()))
     }
+    */
 
     /*
     fn get_lists(&self, r: GetLists) -> Result<AppResponse> {
@@ -559,15 +601,16 @@ impl AppContext {
     }
     */
 
-    fn create_list(&mut self, r: CreateList) -> Result<AppResponse> {
+    fn create_list(authorizer: Arc<MyAuthorizer>, r: CreateList, euid:ListUid) -> Result<AppResponse> {
         let timer = ThreadTime::now();
 
-        let euid = self
-            .entities
-            .fresh_euid::<ListUid>(TYPE_LIST.clone())
-            .unwrap();
+        // let euid = self
+        //     .entities
+        //     .fresh_euid::<ListUid>(TYPE_LIST.clone())
+        //     .unwrap();
 
-        self.is_authorized(
+        Self::is_authorized(
+            authorizer,
             &r.uid,
             &*ACTION_CREATE_LIST,
             &*APPLICATION_TINY_TODO,
@@ -594,22 +637,23 @@ impl AppContext {
         Ok(AppResponse::euid(euid))
     }
 
-    fn get_list(&mut self, r: GetList) -> Result<AppResponse> {
+    fn get_list(authorizer: Arc<MyAuthorizer>, r: GetList) -> Result<AppResponse> {
         let timer = ThreadTime::now();
 
-        self.is_authorized(&r.uid, &*ACTION_GET_LIST, &r.list, None)?;
+        Self::is_authorized(authorizer, &r.uid, &*ACTION_GET_LIST, &r.list, None)?;
 
         save_measure_time(timer.elapsed(), "./results/tinytodo-strobilus/get_list.csv");
 
         //let list = self.entities.get_list(&r.list)?.clone();
-        let binding = self.authorizer.clone().entities();
-        let _ = binding
-            .get(&EntityUid::from(r.list))
-            .expect("Can't find entity");
+        // let binding = self.authorizer.clone().entities();
+        // let _ = binding
+        //     .get(&EntityUid::from(r.list))
+        //     .expect("Can't find entity");
         //Ok(AppResponse::GetList(Box::new(list.clone().into())))
         Ok(AppResponse::Unit(()))
     }
 
+    /* 
     fn update_list(&mut self, r: UpdateList) -> Result<AppResponse> {
         let timer = ThreadTime::now();
 
@@ -640,7 +684,9 @@ impl AppContext {
         //list.update_name(r.name);
         Ok(AppResponse::Unit(()))
     }
+    */
 
+    /*
     fn delete_list(&mut self, r: DeleteList) -> Result<AppResponse> {
         let timer = ThreadTime::now();
 
@@ -654,10 +700,11 @@ impl AppContext {
         //self.entities.delete_entity(&r.list)?;
         Ok(AppResponse::Unit(()))
     }
+     */
 
     #[tracing::instrument(skip_all)]
     pub fn is_authorized(
-        &mut self,
+        authorizer: Arc<MyAuthorizer>,
         principal: impl AsRef<EntityUid>,
         action: impl AsRef<EntityUid>,
         resource: impl AsRef<EntityUid>,
@@ -687,8 +734,14 @@ impl AppContext {
             action.as_ref(),
             resource.as_ref()
         );
-        let response = self.authorizer.is_authorized(q);
 
+        let response: Decision;
+        let ptr = authorizer.authorizer.get();
+
+        unsafe  {
+            response = (&mut *ptr).is_authorized(q);
+        }
+        
         info!("Auth response: {:?}", response);
         match response {
             Decision::Allow => Ok(()),
